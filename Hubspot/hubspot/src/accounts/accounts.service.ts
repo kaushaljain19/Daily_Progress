@@ -32,6 +32,7 @@ export class AccountsService {
 
     
       const response = await this.searchAccounts(token, limit, after, created_after, updated_after);
+      console.log(JSON.stringify(response, null, 2));
 
       const results = response.results || [];
       const total = response.total || 0;
@@ -61,7 +62,7 @@ export class AccountsService {
    * Get single account by ID
    */
   async findOne(id: string): Promise<Account> {
-    const cleanId = id.replace(/[^0-9]/g, '');
+    const cleanId = id.trim();
     
     if (!cleanId) {
       throw new HttpException('Invalid account ID format', HttpStatus.BAD_REQUEST);
@@ -147,7 +148,7 @@ export class AccountsService {
     return response.data;
   }
 
-  private mapToAccount(hubspotCompany: any): Account {
+  private mapToAccount(hubspotCompany): Account {
     const props = hubspotCompany.properties || {};
 
     const address: Address = {
@@ -176,3 +177,4 @@ export class AccountsService {
     };
   }
 }
+

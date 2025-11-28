@@ -4,7 +4,7 @@ import sanitizeHtml from 'sanitize-html';
 @Injectable()
 export class SanitizePipe implements PipeTransform {
   // this method runs for all the requests
-  transform(value: any, metadata: ArgumentMetadata) {
+  transform(value, metadata: ArgumentMetadata) {
     if (typeof value === 'string') {
       return sanitizeHtml(value, {
         allowedTags: [],
@@ -13,7 +13,7 @@ export class SanitizePipe implements PipeTransform {
     }
 
     if (typeof value === 'object' && value !== null) {
-      const sanitized: any = {};
+      const sanitized = {};
       for (const key in value) {
         sanitized[key] = this.transform(value[key], metadata);
       }

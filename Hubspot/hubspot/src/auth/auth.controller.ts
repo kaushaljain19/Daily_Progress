@@ -37,12 +37,7 @@ export class AuthController {
 
     return {
       message: 'Authentication successful!',
-      authenticated: true,
-      tokens: {
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token,
-        expires_in: tokens.expires_in,
-      },
+      
       nextSteps: [
         'Check status: GET /auth/status',
         'Get contacts: GET /contacts',

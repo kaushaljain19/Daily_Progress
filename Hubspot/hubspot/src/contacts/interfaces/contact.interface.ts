@@ -13,6 +13,8 @@ export interface Contact {
   updated_at: string | null; // ISO Date string or null
 }
 
+
+
 export interface ContactResponse {
   data: Contact[];
   metadata: {

@@ -17,6 +17,7 @@ const API_TIMEOUT = 15000;
 @Injectable()
 export class EmpService {
   private axiosInstance: AxiosInstance;
+  
 
   constructor(private configService: ConfigService) {
     this.axiosInstance = axios.create({
@@ -27,6 +28,8 @@ export class EmpService {
       },
       timeout: API_TIMEOUT,
     });
+
+    
   }
 
   private formatDate(date?: string): string | null {
@@ -69,27 +72,6 @@ export class EmpService {
     }
   }
 
-  private async fetchJobDetails(
-    positionId?: number,
-  ): Promise<JobDetailsResponse | null> {
-    if (!positionId) return null;
-
-    try {
-      
-      const response = await this.axiosInstance.get(`/positions/${positionId}`);
-      const position = response.data.data;
-
-      if (position) {
-        return {
-          title: position.name || position.title,
-          description: position.description || null,
-        };
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
 
   private async fetchEmploymentDetails(
     empId?: number,
@@ -101,6 +83,8 @@ export class EmpService {
         `/employees/${empId}/compensations`,
       );
       const compensation = response.data.data?.[0];
+
+      console.log('Compensation Data:', compensation);
 
       if (compensation) {
         return {
@@ -116,8 +100,9 @@ export class EmpService {
   }
 
   private async mapEmployee(raw: SageHREmployee): Promise<Employees> {
-    const jobDetails = await this.fetchJobDetails(raw.position_id);
+ 
     const empDetails = await this.fetchEmploymentDetails(raw.id);
+    console.log(empDetails)
 
     return {
       Id: raw.id?.toString() || '',
@@ -136,8 +121,8 @@ export class EmpService {
       Termination_date: this.formatDate(raw.termination_date),
       Tenure: this.calculateTenure(raw.employment_start_date),
       Job: {
-        Title: jobDetails?.title || raw.position || null,
-        Description: jobDetails?.description || null,
+        Title:  raw.position || null,
+        Description: null,
         Id: raw.position_id?.toString() || null,
       },
       Employments: {
@@ -151,17 +136,78 @@ export class EmpService {
     };
   }
 
-  async findAll(page: number = 1): Promise<{ data: Employees[]; meta: any }> {
-    try {
-      const response = await this.axiosInstance.get(
-        `/employees?page=${page}&team_history=true&employment_status_history=true&position_history=true`,
-      );
-      const employeesRaw: SageHREmployee[] = response.data.data;
-      const meta = response.data.meta;
+  // async findAll(page: number = 1): Promise<{ data: Employees[]; meta: any }> {
+  //   try {
+  //     const response = await this.axiosInstance.get(
+  //       `/employees?page=${page}&team_history=true&employment_status_history=true&position_history=true`,
+  //     );
+      
+  //     const employeesRaw: SageHREmployee[] = response.data.data;
+  //     const meta = response.data.meta;
 
-      const employeesMapped = await Promise.all(
-        employeesRaw.map((emp) => this.mapEmployee(emp)),
+  //     const employeesMapped = await Promise.all(
+  //       employeesRaw.map((emp) => this.mapEmployee(emp)),
+  //     );
+
+      
+
+  //     return { data: employeesMapped, meta };
+  //   } catch (error) {
+  //     if (axios.isAxiosError(error)) {
+  //       const axiosError = error as AxiosError;
+  //       throw new HttpException(
+  //         `Failed to fetch employees: ${axiosError.message}`,
+  //         axiosError.response?.status || HttpStatus.INTERNAL_SERVER_ERROR,
+  //       );
+  //     }
+  //     throw new HttpException(
+  //       'Failed to fetch employees',
+  //       HttpStatus.INTERNAL_SERVER_ERROR,
+  //     );
+  //   }
+  // }
+
+    async findAll(
+    clientPage: number = 1,
+    clientLimit: number = 50,
+  ): Promise<{ data: Employees[]; meta: any }> {
+    try {
+      // 1. Calculate Global Index (based on client request)
+      const globalStartIndex = (clientPage - 1) * clientLimit;
+
+      // 2. Calculate which Sage HR Page holds this data (Fixed 50 per page)
+      const sagePageToFetch = Math.floor(globalStartIndex / 50) + 1;
+
+      // 3. Calculate local start index within that Sage Page
+      const localStartIndex = globalStartIndex % 50;
+
+      // 4. Fetch data from the correct Sage HR page
+      const response = await this.axiosInstance.get(
+        `/employees?page=${sagePageToFetch}&team_history=true&employment_status_history=true&position_history=true`,
       );
+
+      const employeesRaw: SageHREmployee[] = response.data.data;
+      const sageMeta = response.data.meta;
+
+      // 5. Slice the data to match client limit
+      // Ensure we don't slice beyond array bounds
+      const slicedData = employeesRaw.slice(
+        localStartIndex,
+        localStartIndex + clientLimit,
+      );
+
+      // 6. Map the sliced data
+      const employeesMapped = await Promise.all(
+        slicedData.map((emp) => this.mapEmployee(emp)),
+      );
+
+      // 7. Create new Meta matching Client's perspective
+      const meta = {
+        current_page: clientPage,
+        per_page: clientLimit,
+        total_pages: Math.ceil(sageMeta.total_entries / clientLimit),
+        total_entries: sageMeta.total_entries,
+      };
 
       return { data: employeesMapped, meta };
     } catch (error) {
@@ -179,6 +225,7 @@ export class EmpService {
     }
   }
 
+
   async findOne(id: string): Promise<Employees> {
     if (!id || id.trim() === '') {
       throw new BadRequestException('Employee ID is required');
@@ -188,7 +235,7 @@ export class EmpService {
     if (isNaN(numericId) || numericId <= 0) {
       throw new BadRequestException('Invalid employee ID format');
     }
-
+ 
     try {
       const response = await this.axiosInstance.get(
         `/employees/${id}?team_history=true&employment_status_history=true&position_history=true`,
@@ -217,4 +264,18 @@ export class EmpService {
       );
     }
   }
-}
+} 
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
